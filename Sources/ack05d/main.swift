@@ -62,6 +62,7 @@ func loadConfig() {
         let config = try Config.load(from: configURL())
         let r = ActionRunner(config: config)
         r.batteryProvider = batteryProvider
+        runner?.releaseAll()
         runner = r
         connectingLabel = config.connectingLabel ?? "ACK05 connecting…"
         connectedLabel = config.connectedLabel ?? "ACK05 ready"
@@ -124,6 +125,8 @@ transport.onReady = { battery in
     runner?.announce(connectedLabel + suffix, 1.5)
 }
 transport.onLost = {
+    runner?.releaseAll()
+    decoder = FrameDecoder()
     let quiet = quietReconnect()
     lastContact = Date()
     if !identifyMode, !disconnectedLabel.isEmpty, !quiet { runner?.announce(disconnectedLabel) }
@@ -134,8 +137,8 @@ transport.onFrame = { data in
         case .press(let button):
             if identifyMode || runner == nil { log("PRESS \(button.rawValue)"); showIdentify(button.rawValue) }
             else { runner?.handlePress(button) }
-        case .release:
-            break
+        case .release(let button):
+            runner?.handleRelease(button)
         case .wheel(let direction):
             if identifyMode || runner == nil { log(direction.rawValue); showIdentify(direction.rawValue) }
             else {
@@ -150,9 +153,23 @@ transport.onFrame = { data in
                 log("battery \(percent)%\(charging ? " (charging)" : "")")
             }
         case .reconnect:
+            runner?.releaseAll()
+            decoder = FrameDecoder()
             log("device reconnect")
         }
     }
+}
+
+// launchd uses SIGTERM when restarting the service.
+let terminationSources = [SIGTERM, SIGINT].map { number -> DispatchSourceSignal in
+    signal(number, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+    source.setEventHandler {
+        runner?.releaseAll()
+        exit(0)
+    }
+    source.resume()
+    return source
 }
 
 transport.start()

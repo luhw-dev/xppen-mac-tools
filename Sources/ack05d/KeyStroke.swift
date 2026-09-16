@@ -29,14 +29,17 @@ struct KeyStroke {
     }
 
     func post() {
+        post(keyDown: true)
+        post(keyDown: false)
+    }
+
+    /// Separate edges let momentary tools stay active until the remote is released.
+    func post(keyDown: Bool) {
         let src = CGEventSource(stateID: .hidSystemState)
-        guard let down = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: true),
-              let up = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: false)
+        guard let event = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: keyDown)
         else { return }
-        down.flags = flags
-        up.flags = flags
-        down.post(tap: .cghidEventTap)
-        up.post(tap: .cghidEventTap)
+        event.flags = flags
+        event.post(tap: .cghidEventTap)
     }
 
     // ANSI virtual key codes (Carbon kVK_*). Enough for common chords; extend as needed.

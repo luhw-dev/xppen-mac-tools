@@ -80,6 +80,7 @@ final class Transport: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             default: why = "Bluetooth not ready yet (state \(c.state.rawValue))"
             }
             onStatus?(why)
+            onLost?()
             return
         }
         connectKnownOrScan()

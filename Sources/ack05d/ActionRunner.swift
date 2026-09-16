@@ -5,13 +5,16 @@ import Foundation
 final class ActionRunner {
     private let config: Config
     private var wheelIndex = 0
+    private var heldKeys: [Button: KeyStroke] = [:]
+    private let sendKey: (KeyStroke, Bool) -> Void
 
     /// Supplies the current battery level for the `battery` action (set by main from
     /// the transport). Returns nil until a heartbeat has been seen.
     var batteryProvider: (() -> Int?)?
 
-    init(config: Config) {
+    init(config: Config, sendKey: @escaping (KeyStroke, Bool) -> Void = { $0.post(keyDown: $1) }) {
         self.config = config
+        self.sendKey = sendKey
     }
 
     var currentWheelMode: Config.WheelMode? {
@@ -20,7 +23,30 @@ final class ActionRunner {
 
     func handlePress(_ button: Button) {
         guard let action = config.buttons[button.rawValue] else { return }
+        // Space is a momentary pan tool in drawing apps. Other shortcuts and wheel
+        // actions keep their existing tap behavior.
+        if action.type == .keystroke, let spec = action.keystroke,
+           let key = KeyStroke(spec), key.keyCode == 49 {
+            guard heldKeys[button] == nil else { return }
+            let alreadyHeld = heldKeys.values.contains { $0.keyCode == key.keyCode }
+            heldKeys[button] = key
+            if !alreadyHeld { sendKey(key, true) }
+            if let label = action.label { overlay(label) }
+            return
+        }
         run(action, defaultLabel: button.rawValue)
+    }
+
+    func handleRelease(_ button: Button) {
+        guard let key = heldKeys.removeValue(forKey: button) else { return }
+        if !heldKeys.values.contains(where: { $0.keyCode == key.keyCode }) {
+            sendKey(key, false)
+        }
+    }
+
+    /// Avoid a stuck Space after a disconnect, config reload or clean shutdown.
+    func releaseAll() {
+        for button in Array(heldKeys.keys) { handleRelease(button) }
     }
 
     func handleWheel(_ direction: WheelDirection) {
@@ -50,7 +76,7 @@ final class ActionRunner {
             if let label = action.label { overlay(label) }
         case .keystroke:
             if let spec = action.keystroke {
-                if let ks = KeyStroke(spec) { ks.post() }
+                if let ks = KeyStroke(spec) { sendKey(ks, true); sendKey(ks, false) }
                 else { warn("unknown keystroke \"\(spec)\" — unsupported key name") }
             }
             if let label = action.label { overlay(label) }
