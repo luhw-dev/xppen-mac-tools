@@ -15,3 +15,21 @@ jobs:
       - run: swiftc -O -o /tmp/hud overlay/hud.swift
       - run: sh -n install.sh && sh -n make-signing-cert.sh
       - run: plutil -lint app/Info.plist && python3 -c "import json;json.load(open('config.example.json'))"
+      - name: driver hold tests
+        run: |
+          swiftc Tests/HoldTests.swift Sources/ack05d/ActionRunner.swift Sources/ack05d/Config.swift \
+            Sources/ack05d/KeyStroke.swift Sources/ack05d/MediaKey.swift Sources/ack05d/FrameDecoder.swift -o /tmp/hold-tests
+          /tmp/hold-tests
+      - name: configurator
+        run: |
+          swiftc -O Configurator/App.swift Configurator/Store.swift Sources/ack05d/Config.swift Sources/ack05d/KeyStroke.swift -o /tmp/configurator
+          swiftc Configurator/Tests.swift Configurator/Store.swift Sources/ack05d/Config.swift Sources/ack05d/KeyStroke.swift -o /tmp/configurator-tests
+          /tmp/configurator-tests
+      - name: touch gestures
+        run: |
+          swiftc -O TouchGestures/App.swift TouchGestures/Gesture.swift TouchGestures/TouchMouseFilter.swift Sources/ack05d/KeyStroke.swift -o /tmp/gestures
+          swiftc TouchGestures/Tests.swift TouchGestures/Gesture.swift -o /tmp/gesture-tests
+          /tmp/gesture-tests
+          swiftc TouchGestures/MouseFilterTests.swift TouchGestures/TouchMouseFilter.swift -o /tmp/mouse-filter-tests
+          /tmp/mouse-filter-tests
+      - run: sh -n Configurator/build.sh && sh -n TouchGestures/build.sh

@@ -4,3 +4,6 @@
 .DS_Store
 *.p12
 *.pem
+
+# Design brief used by local tooling, not part of the project
+PRODUCT.md

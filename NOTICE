@@ -1,3 +1,20 @@
+xppen-mac-tools
+Copyright (c) 2026 luhw-dev
+Licensed under the MIT License (see LICENSE).
+
+This repository contains ack05d by Jordi Wippert, imported from
+https://github.com/LiveNL/ack05d at commit 8d320aba83f1, together with changes
+and additions made here: changes to the driver's key handling, the Controle
+XP-Pen configuration editor (Configurator/) and the Gestos XP-Pen touchscreen
+gestures app (TouchGestures/). ack05d's own notice follows unchanged.
+
+The additions are likewise not affiliated with, authorized, sponsored or
+endorsed by XPPen, Hanvon Ugee, or CELSYS. "Artist Ultra 16" is a trademark of
+its owner, and "Clip Studio Paint" a trademark of CELSYS, used only to identify
+the hardware and software these tools work with.
+
+--------------------------------------------------------------------------------
+
 ack05d
 Copyright (c) 2026 Jordi Wippert
 Licensed under the MIT License (see LICENSE).
