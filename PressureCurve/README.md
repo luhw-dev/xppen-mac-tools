@@ -3,7 +3,7 @@
 An OpenTabletDriver filter that remaps pen pressure through a curve, the way the XP-Pen
 driver panel used to. It runs inside the driver, so the curve applies in every app.
 
-Edit the curve in **Controle XP-Pen → Caneta**; this folder is only the filter it drives.
+Edit the curve in **OpenXP-Pen → Caneta**; this folder is only the filter it drives.
 
 ## Build and install
 

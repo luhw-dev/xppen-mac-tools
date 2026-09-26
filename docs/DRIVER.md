@@ -1,6 +1,6 @@
 # OpenTabletDriver as the driver
 
-**Controle XP-Pen** does not drive the pen itself. OpenTabletDriver does, and the app is
+**OpenXP-Pen** does not drive the pen itself. OpenTabletDriver does, and the app is
 the front-end for it. This is how the two fit together, and why the setup looks the way
 it does.
 

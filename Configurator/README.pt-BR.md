@@ -1,4 +1,4 @@
-# Controle XP-Pen
+# OpenXP-Pen
 
 Um editor visual da configuração do ack05d: clique numa tecla no desenho do controle e
 escolha o que ela faz, em vez de editar o `config.json` à mão. Uma segunda seção controla
@@ -85,7 +85,7 @@ Os modelos ficam em `~/.config/xppen/pens.json`. Um botão do controle troca ent
 abrir a janela — configure uma ação *Comando avançado* com:
 
 ```sh
-"$HOME/Applications/Controle XP-Pen.app/Contents/MacOS/ACK05Configurator" --pen next
+"$HOME/Applications/OpenXP-Pen.app/Contents/MacOS/OpenXPPen" --pen next
 ```
 
 `--pen "<nome>"` escolhe um pelo nome, e `--list-pens` lista todos marcando o ativo.
@@ -120,7 +120,7 @@ Na raiz do repositório:
 sh Configurator/build.sh
 ```
 
-Gera `~/Applications/Controle XP-Pen.app` para Apple Silicon.
+Gera `~/Applications/OpenXP-Pen.app` para Apple Silicon.
 
 ## Testes
 

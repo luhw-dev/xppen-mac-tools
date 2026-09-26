@@ -20,7 +20,8 @@ Este não é um fork no GitHub, e atualizações do ack05d são integradas à m�
 | Parte | Pasta | |
 |---|---|---|
 | **ack05d** — driver do controle ACK05 | `Sources/` | O driver do Jordi Wippert, com as mudanças abaixo |
-| **Controle XP-Pen** — um lugar só para configurar a mesa | [`Configurator/`](Configurator) | Teclas e rodinha do controle, área, botões e curva de pressão da caneta pelo OpenTabletDriver, os filtros dele, e a cor do painel por DDC |
+| **OpenXP-Pen** — um lugar só para configurar a mesa | [`Configurator/`](Configurator) | Teclas e rodinha do controle, área, botões e curva de pressão da caneta pelo OpenTabletDriver, os filtros dele, e a cor do painel por DDC |
+| **Calibração da caneta** — filtros do OpenTabletDriver | [`Calibration/`](Calibration) | Corrige onde a caneta cai no painel e o jeito de segurá-la, medido em OpenXP-Pen › Calibração |
 | **Curva de pressão** — filtro do OpenTabletDriver | [`PressureCurve/`](PressureCurve) | Remapeia a pressão da caneta por uma curva, dentro do driver, valendo em todo app |
 | **Gestos XP-Pen** — gestos no touchscreen | [`TouchGestures/`](TouchGestures) | Experimental. Toques com dois e três dedos como desfazer e refazer no Clip Studio Paint |
 
@@ -51,12 +52,13 @@ sh Configurator/build.sh
 sh TouchGestures/build.sh
 ```
 
-Para a caneta, quem dirige é o OpenTabletDriver e o Controle XP-Pen é a interface dele.
+Para a caneta, quem dirige é o OpenTabletDriver e o OpenXP-Pen é a interface dele.
 Rode o daemon sozinho, para nunca precisar abrir a janela do OpenTabletDriver — ela
 sobrescreve as configurações ao fechar, e é assim que uma calibragem se perde:
 
 ```sh
 ./install-otd-daemon.sh
+sh Calibration/build.sh        # os filtros de calibração
 sh PressureCurve/build.sh      # opcional: o filtro da curva de pressão
 ```
 

@@ -39,4 +39,4 @@ echo "==> installed $PLUGINS/PressureCurve.dll"
 echo
 echo "Restart the driver so it picks the plugin up:"
 echo "  launchctl kickstart -k gui/\$(id -u)/local.xppen.otd-daemon"
-echo "Then enable 'Pen: Pressure Curve' in Controle XP-Pen > Filtros."
+echo "Then enable 'Pen: Pressure Curve' in OpenXP-Pen > Filtros."

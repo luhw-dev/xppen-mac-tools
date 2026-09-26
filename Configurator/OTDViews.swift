@@ -366,7 +366,7 @@ struct OTDPenView: View {
     }
 
     private var cycleCommand: String {
-        "\(Bundle.main.executablePath ?? "ACK05Configurator") --pen next"
+        "\(Bundle.main.executablePath ?? "OpenXPPen") --pen next"
     }
 }
 

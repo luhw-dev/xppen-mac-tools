@@ -1,8 +1,8 @@
 import AppKit
 
 // A remote key or a script can switch pen models without the window ever opening:
-//     "Controle XP-Pen.app/Contents/MacOS/ACK05Configurator" --pen next
-//     "…/ACK05Configurator" --pen "X3 Pro"
+//     "OpenXP-Pen.app/Contents/MacOS/OpenXPPen" --pen next
+//     "…/OpenXPPen" --pen "X3 Pro"
 let arguments = Array(CommandLine.arguments.dropFirst())
 if let flag = arguments.first, flag == "--pen" || flag == "--pen-profile" {
     exit(PenProfileCLI.run(Array(arguments.dropFirst())))

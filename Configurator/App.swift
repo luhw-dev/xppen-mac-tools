@@ -76,18 +76,19 @@ struct ActionEditor: View {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case remote, area, pen, filters, display
+    case remote, area, pen, calibration, filters, display
     var id: String { rawValue }
     var title: String {
         switch self {
         case .remote: return "Controle"; case .area: return "Área"; case .pen: return "Caneta"
-        case .filters: return "Filtros"; case .display: return "Tela"
+        case .calibration: return "Calibração"; case .filters: return "Filtros"; case .display: return "Tela"
         }
     }
     var heading: String {
         switch self {
         case .remote: return "Shortcut Remote"; case .area: return "Área de trabalho"
-        case .pen: return "Caneta"; case .filters: return "Filtros do driver"; case .display: return "Tela da mesa"
+        case .pen: return "Caneta"; case .calibration: return "Calibração da caneta"
+        case .filters: return "Filtros do driver"; case .display: return "Tela da mesa"
         }
     }
     var subtitle: String {
@@ -100,7 +101,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .remote: return "dial.medium.fill"; case .area: return "squareshape.dashed.squareshape"
-        case .pen: return "pencil.tip"; case .filters: return "line.3.horizontal.decrease.circle"
+        case .pen: return "pencil.tip"; case .calibration: return "scope"; case .filters: return "line.3.horizontal.decrease.circle"
         case .display: return "display"
         }
     }
@@ -112,6 +113,7 @@ struct ContentView: View {
     @ObservedObject var store:Store
     @ObservedObject var display:DisplayStore
     @ObservedObject var otd:OTDStore
+    @ObservedObject var calibration:CalibrationStore
     @State private var selected = "BTN_1"
     @State private var discard = false
     @State private var section:WorkspaceSection = .remote
@@ -126,6 +128,7 @@ struct ContentView: View {
                 case .remote: remoteEditor
                 case .area: OTDAreaView(store:otd)
                 case .pen: OTDPenView(store:otd)
+                case .calibration: CalibrationSectionView(store:calibration,otd:otd)
                 case .filters: OTDFiltersView(store:otd)
                 case .display: DisplayView(store:display)
                 }
@@ -149,7 +152,7 @@ struct ContentView: View {
             Spacer()
             Picker("Seção",selection:$section) {
                 ForEach(WorkspaceSection.allCases) { Text($0.title).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(width:400)
+            }.pickerStyle(.segmented).labelsHidden().frame(width:480)
             Spacer()
             if section == .remote {
                 Button("Recarregar") { if store.dirty {discard = true} else {store.reload()} }
@@ -157,6 +160,8 @@ struct ContentView: View {
             } else if section.usesDriver {
                 Button("Descartar") {otd.discard()}.disabled(!otd.dirty || otd.busy)
                 Button("Salvar alterações") {otd.save()}.buttonStyle(.borderedProminent).tint(accent).foregroundStyle(.black).disabled(!otd.dirty || otd.busy).keyboardShortcut("s",modifiers:.command)
+            } else if section == .calibration {
+                Button("Reler versões") {calibration.load()}.disabled(calibration.busy)
             } else {
                 Button("Reler painel") {display.discover()}.disabled(display.busy)
             }
@@ -179,6 +184,11 @@ struct ContentView: View {
                         .font(.callout).foregroundStyle(.orange)
                 }
                 Spacer()
+            } else if section == .calibration {
+                Image(systemName:calibration.installed == nil ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(calibration.installed == nil ? Color.orange : accent)
+                Text(calibration.installed.map {"Instalada: versão \($0.number), de \($0.date)"} ?? "A calibragem instalada não está entre as versões guardadas").font(.callout)
+                Spacer()
+                Button("Pasta das medições") {NSWorkspace.shared.activateFileViewerSelecting([CalibrationScript.data])}.buttonStyle(.link)
             } else {
                 Image(systemName:display.busy ? "circle.fill" : "checkmark.circle").foregroundStyle(display.busy ? Color.orange : accent)
                 Text(display.message).font(.callout)
@@ -311,6 +321,8 @@ class AppDelegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     }
     func windowShouldClose(_ sender:NSWindow)->Bool {confirmClose()}
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {confirmClose() ? .terminateNow : .terminateCancel}
+    // Quitting mid-measurement must not leave the driver half-calibrated.
+    func applicationWillTerminate(_ notification:Notification) {CalibrationSession.shared.abandon()}
 }
 
 struct ConfiguratorApp:App {
@@ -318,8 +330,14 @@ struct ConfiguratorApp:App {
     @StateObject var store=Store()
     @StateObject var display=DisplayStore()
     @StateObject var otd=OTDStore()
+    @StateObject var calibration=CalibrationStore()
     var body:some Scene {
-        Window("Controle XP-Pen",id:"main") {ContentView(store:store,display:display,otd:otd).onAppear{delegate.store=store}}.defaultSize(width:1060,height:750)
+        Window("OpenXP-Pen",id:"main") {
+            ContentView(store:store,display:display,otd:otd,calibration:calibration).onAppear{
+                delegate.store=store
+                calibration.afterMeasurement = {otd.load()}
+            }
+        }.defaultSize(width:1060,height:750)
             .commands {CommandGroup(replacing:.newItem){} }
     }
 }

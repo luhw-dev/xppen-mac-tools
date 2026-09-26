@@ -1,6 +1,6 @@
 # Artist Ultra 16 panel notes
 
-How **Controle XP-Pen** reaches the colour settings of the tablet's panel, and why it
+How **OpenXP-Pen** reaches the colour settings of the tablet's panel, and why it
 does it over DDC instead of copying what the XP-Pen driver did. For anyone extending
 this or porting it to another XP-Pen display.
 

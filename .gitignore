@@ -14,3 +14,6 @@ PressureCurve/tests/obj/
 
 # Fotos de produto da XPPen: ficam só na máquina (veja assets/pens/README.md)
 assets/pens/*.png
+Calibration/*/bin/
+Calibration/*/obj/
+__pycache__/

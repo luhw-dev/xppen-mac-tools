@@ -4,14 +4,21 @@ Licensed under the MIT License (see LICENSE).
 
 This repository contains ack05d by Jordi Wippert, imported from
 https://github.com/LiveNL/ack05d at commit 8d320aba83f1, together with changes
-and additions made here: changes to the driver's key handling, the Controle
-XP-Pen configuration editor (Configurator/) and the Gestos XP-Pen touchscreen
-gestures app (TouchGestures/). ack05d's own notice follows unchanged.
+and additions made here: changes to the driver's key handling, the OpenXP-Pen
+app (Configurator/), the pen calibration and pressure curve filters for
+OpenTabletDriver (Calibration/, PressureCurve/) and the Gestos XP-Pen
+touchscreen gestures app (TouchGestures/). The calibration was first published
+as otd-pen-calibration. ack05d's own notice follows unchanged.
 
 The additions are likewise not affiliated with, authorized, sponsored or
 endorsed by XPPen, Hanvon Ugee, or CELSYS. "Artist Ultra 16" is a trademark of
 its owner, and "Clip Studio Paint" a trademark of CELSYS, used only to identify
-the hardware and software these tools work with.
+the hardware and software these tools work with. OpenXP-Pen is not an XPPen
+product.
+
+The OpenTabletDriver filters compile against OpenTabletDriver.Plugin.dll, which
+is part of OpenTabletDriver and distributed under its own license. That
+assembly is referenced at build time only and is not included here.
 
 --------------------------------------------------------------------------------
 

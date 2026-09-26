@@ -9,7 +9,7 @@
 
   The point is the window: OpenTabletDriver's UI keeps its own copy of the settings in
   memory and writes it out when it closes, silently undoing anything changed meanwhile.
-  With the daemon on its own the window never has to be opened, and Controle XP-Pen
+  With the daemon on its own the window never has to be opened, and OpenXP-Pen
   edits the driver through its console client instead.
 -->
 <plist version="1.0">

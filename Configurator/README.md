@@ -1,4 +1,4 @@
-# Controle XP-Pen
+# OpenXP-Pen
 
 A visual editor for the ack05d configuration: click a key on a drawing of the remote and
 choose what it does, instead of editing `config.json` by hand. A second section controls
@@ -85,7 +85,7 @@ Models live in `~/.config/xppen/pens.json`. A remote key can switch them without
 opening — give it a *Comando avançado* action running:
 
 ```sh
-"$HOME/Applications/Controle XP-Pen.app/Contents/MacOS/ACK05Configurator" --pen next
+"$HOME/Applications/OpenXP-Pen.app/Contents/MacOS/OpenXPPen" --pen next
 ```
 
 `--pen "<name>"` picks one by name, and `--list-pens` prints them with the active one
@@ -121,7 +121,7 @@ From the repository root:
 sh Configurator/build.sh
 ```
 
-This builds `~/Applications/Controle XP-Pen.app` for Apple Silicon.
+This builds `~/Applications/OpenXP-Pen.app` for Apple Silicon.
 
 ## Tests
 

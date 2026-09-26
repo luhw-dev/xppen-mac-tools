@@ -20,7 +20,8 @@ This is not a fork on GitHub, and updates to ack05d are merged in by hand.
 | Part | Folder | |
 |---|---|---|
 | **ack05d** — driver for the ACK05 remote | `Sources/` | Jordi Wippert's driver, with the changes below |
-| **Controle XP-Pen** — one place to configure the tablet | [`Configurator/`](Configurator) | The remote's keys and wheel, the pen's area, buttons and pressure curve through OpenTabletDriver, its filters, and the panel's colour settings over DDC |
+| **OpenXP-Pen** — one place to configure the tablet | [`Configurator/`](Configurator) | The remote's keys and wheel, the pen's area, buttons and pressure curve through OpenTabletDriver, its filters, and the panel's colour settings over DDC |
+| **Pen calibration** — OpenTabletDriver filters | [`Calibration/`](Calibration) | Corrects where the pen lands across the panel and for how it is held, measured in OpenXP-Pen › Calibração |
 | **Pressure curve** — OpenTabletDriver filter | [`PressureCurve/`](PressureCurve) | Remaps pen pressure through a curve, in the driver, so every app gets it |
 | **Gestos XP-Pen** — touchscreen gestures | [`TouchGestures/`](TouchGestures) | Experimental. Two- and three-finger taps as undo and redo in Clip Studio Paint |
 
@@ -50,12 +51,13 @@ sh Configurator/build.sh
 sh TouchGestures/build.sh
 ```
 
-For the pen, OpenTabletDriver is the driver and Controle XP-Pen is its front-end. Run its
+For the pen, OpenTabletDriver is the driver and OpenXP-Pen is its front-end. Run its
 daemon on its own, so the OpenTabletDriver window never has to be opened — its window
 overwrites the settings when it closes, which is how a calibration gets lost:
 
 ```sh
 ./install-otd-daemon.sh
+sh Calibration/build.sh        # the calibration filters
 sh PressureCurve/build.sh      # optional: the pressure curve filter
 ```
 

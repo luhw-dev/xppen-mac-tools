@@ -3,7 +3,7 @@
 #
 #     ./install-otd-daemon.sh
 #
-# Controle XP-Pen drives the driver through OpenTabletDriver's console client, so the
+# OpenXP-Pen drives the driver through OpenTabletDriver's console client, so the
 # window is never needed — and with the window closed for good it can no longer write
 # its stale in-memory settings over a calibration. Point OTD_APP at the installed
 # OpenTabletDriver.app if it lives somewhere unusual.
@@ -54,7 +54,7 @@ if launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | grep -q "state = running"
     echo "Next:"
     echo "  1. Check the pen moves the cursor. If it does not, add the daemon under"
     echo "     System Settings > Privacy & Security > Accessibility."
-    echo "  2. Configure it from Controle XP-Pen — do not reopen the OpenTabletDriver window."
+    echo "  2. Configure it from OpenXP-Pen — do not reopen the OpenTabletDriver window."
 else
     echo "The agent did not stay running. See $LOG" >&2
     exit 1
