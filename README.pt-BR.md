@@ -20,7 +20,8 @@ Este não é um fork no GitHub, e atualizações do ack05d são integradas à m�
 | Parte | Pasta | |
 |---|---|---|
 | **ack05d** — driver do controle ACK05 | `Sources/` | O driver do Jordi Wippert, com as mudanças abaixo |
-| **Controle XP-Pen** — editor visual do controle | [`Configurator/`](Configurator) | Edite teclas e modos da rodinha num desenho do controle |
+| **Controle XP-Pen** — um lugar só para configurar a mesa | [`Configurator/`](Configurator) | Teclas e rodinha do controle, área, botões e curva de pressão da caneta pelo OpenTabletDriver, os filtros dele, e a cor do painel por DDC |
+| **Curva de pressão** — filtro do OpenTabletDriver | [`PressureCurve/`](PressureCurve) | Remapeia a pressão da caneta por uma curva, dentro do driver, valendo em todo app |
 | **Gestos XP-Pen** — gestos no touchscreen | [`TouchGestures/`](TouchGestures) | Experimental. Toques com dois e três dedos como desfazer e refazer no Clip Studio Paint |
 
 Os dois apps têm interface em português e documentação em inglês e português.
@@ -50,6 +51,15 @@ sh Configurator/build.sh
 sh TouchGestures/build.sh
 ```
 
+Para a caneta, quem dirige é o OpenTabletDriver e o Controle XP-Pen é a interface dele.
+Rode o daemon sozinho, para nunca precisar abrir a janela do OpenTabletDriver — ela
+sobrescreve as configurações ao fechar, e é assim que uma calibragem se perde:
+
+```sh
+./install-otd-daemon.sh
+sh PressureCurve/build.sh      # opcional: o filtro da curva de pressão
+```
+
 ## Testes
 
 O segurar e soltar do driver:
@@ -62,6 +72,10 @@ swiftc -target arm64-apple-macosx13.0 Tests/HoldTests.swift Sources/ack05d/Actio
 ```
 
 O README de cada app lista os testes dele. O CI compila tudo e roda todos.
+
+As [notas de protocolo](docs/PROTOCOL.md) cobrem o protocolo Bluetooth do controle;
+as [notas do painel](docs/DISPLAY.md) cobrem o acesso por DDC aos ajustes de cor da tela da mesa;
+as [notas do driver](docs/DRIVER.md) cobrem usar o OpenTabletDriver como driver da caneta e editá-lo com segurança.
 
 ## Licença
 

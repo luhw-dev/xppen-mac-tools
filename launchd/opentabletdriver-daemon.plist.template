@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Runs OpenTabletDriver's daemon on its own, without its window.
+
+  Copy to ~/Library/LaunchAgents/local.xppen.otd-daemon.plist, replace @BIN@ with the
+  daemon path and @LOG@ with a log file path (install-otd-daemon.sh does both), then:
+  launchctl bootstrap gui/$UID <plist>.
+
+  The point is the window: OpenTabletDriver's UI keeps its own copy of the settings in
+  memory and writes it out when it closes, silently undoing anything changed meanwhile.
+  With the daemon on its own the window never has to be opened, and Controle XP-Pen
+  edits the driver through its console client instead.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>local.xppen.otd-daemon</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@BIN@</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>@LOG@</string>
+	<key>StandardErrorPath</key>
+	<string>@LOG@</string>
+</dict>
+</plist>

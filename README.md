@@ -20,7 +20,8 @@ This is not a fork on GitHub, and updates to ack05d are merged in by hand.
 | Part | Folder | |
 |---|---|---|
 | **ack05d** — driver for the ACK05 remote | `Sources/` | Jordi Wippert's driver, with the changes below |
-| **Controle XP-Pen** — visual editor for the remote | [`Configurator/`](Configurator) | Edit keys and wheel modes on a drawing of the remote |
+| **Controle XP-Pen** — one place to configure the tablet | [`Configurator/`](Configurator) | The remote's keys and wheel, the pen's area, buttons and pressure curve through OpenTabletDriver, its filters, and the panel's colour settings over DDC |
+| **Pressure curve** — OpenTabletDriver filter | [`PressureCurve/`](PressureCurve) | Remaps pen pressure through a curve, in the driver, so every app gets it |
 | **Gestos XP-Pen** — touchscreen gestures | [`TouchGestures/`](TouchGestures) | Experimental. Two- and three-finger taps as undo and redo in Clip Studio Paint |
 
 Both apps have Portuguese interfaces and English and Portuguese documentation.
@@ -49,6 +50,15 @@ sh Configurator/build.sh
 sh TouchGestures/build.sh
 ```
 
+For the pen, OpenTabletDriver is the driver and Controle XP-Pen is its front-end. Run its
+daemon on its own, so the OpenTabletDriver window never has to be opened — its window
+overwrites the settings when it closes, which is how a calibration gets lost:
+
+```sh
+./install-otd-daemon.sh
+sh PressureCurve/build.sh      # optional: the pressure curve filter
+```
+
 ## Tests
 
 The driver's hold and release behaviour:
@@ -61,6 +71,10 @@ swiftc -target arm64-apple-macosx13.0 Tests/HoldTests.swift Sources/ack05d/Actio
 ```
 
 Each app's README lists its own tests. CI builds everything and runs all of them.
+
+[Protocol notes](docs/PROTOCOL.md) cover the remote's Bluetooth protocol;
+[panel notes](docs/DISPLAY.md) cover reaching the tablet display's colour settings over DDC;
+[driver notes](docs/DRIVER.md) cover using OpenTabletDriver as the pen driver and editing it safely.
 
 ## License
 

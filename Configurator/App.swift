@@ -75,25 +75,119 @@ struct ActionEditor: View {
     }
 }
 
+enum WorkspaceSection: String, CaseIterable, Identifiable {
+    case remote, area, pen, filters, display
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .remote: return "Controle"; case .area: return "Área"; case .pen: return "Caneta"
+        case .filters: return "Filtros"; case .display: return "Tela"
+        }
+    }
+    var heading: String {
+        switch self {
+        case .remote: return "Shortcut Remote"; case .area: return "Área de trabalho"
+        case .pen: return "Caneta"; case .filters: return "Filtros do driver"; case .display: return "Tela da mesa"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .remote: return "XP-Pen ACK05"
+        case .display: return "XP-Pen Artist Ultra 16"
+        default: return "OpenTabletDriver · XP-Pen Artist Ultra 16"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .remote: return "dial.medium.fill"; case .area: return "squareshape.dashed.squareshape"
+        case .pen: return "pencil.tip"; case .filters: return "line.3.horizontal.decrease.circle"
+        case .display: return "display"
+        }
+    }
+    // Everything the OpenTabletDriver owns shares one edit-and-save cycle.
+    var usesDriver: Bool { self == .area || self == .pen || self == .filters }
+}
+
 struct ContentView: View {
     @ObservedObject var store:Store
+    @ObservedObject var display:DisplayStore
+    @ObservedObject var otd:OTDStore
     @State private var selected = "BTN_1"
     @State private var discard = false
+    @State private var section:WorkspaceSection = .remote
     @AppStorage("remoteRotation") private var rotation = 0
     func title(_ id:String)->String { id == "DIAL" ? "Clique central" : id == "WHEEL" ? "Rodinha" : "Botão K\(id.dropFirst(4))" }
     var body: some View {
         VStack(spacing:0) {
-            HStack(spacing:14) {
-                Image(systemName:"dial.medium.fill").font(.title).foregroundStyle(accent)
-                VStack(alignment:.leading,spacing:4) {
-                    Text("Shortcut Remote").font(.system(size:20,weight:.semibold))
-                    Text("XP-Pen ACK05").font(.callout).foregroundStyle(.secondary)
+            header
+            Divider()
+            Group {
+                switch section {
+                case .remote: remoteEditor
+                case .area: OTDAreaView(store:otd)
+                case .pen: OTDPenView(store:otd)
+                case .filters: OTDFiltersView(store:otd)
+                case .display: DisplayView(store:display)
                 }
-                Spacer()
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            Divider()
+            footer
+        }.background(Color(white:0.075)).preferredColorScheme(.dark).frame(minWidth:960,minHeight:680)
+        .onAppear { display.discover(); otd.load() }
+        .alert("O driver recusou",isPresented:Binding(get:{otd.error != nil},set:{if !$0 {otd.error=nil}})) {Button("OK",role:.cancel) {otd.error=nil}} message:{Text(otd.error ?? "")}
+        .alert("Não foi possível concluir",isPresented:Binding(get:{store.error != nil},set:{if !$0 {store.error=nil}})) {Button("OK",role:.cancel) {store.error=nil}} message:{Text(store.error ?? "")}
+        .confirmationDialog("Descartar alterações e recarregar?",isPresented:$discard) {Button("Descartar alterações",role:.destructive){store.reload()}}
+    }
+
+    var header: some View {
+        HStack(spacing:14) {
+            Image(systemName:section.icon).font(.title).foregroundStyle(accent)
+            VStack(alignment:.leading,spacing:4) {
+                Text(section.heading).font(.system(size:20,weight:.semibold))
+                Text(section.subtitle).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Picker("Seção",selection:$section) {
+                ForEach(WorkspaceSection.allCases) { Text($0.title).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().frame(width:400)
+            Spacer()
+            if section == .remote {
                 Button("Recarregar") { if store.dirty {discard = true} else {store.reload()} }
                 Button("Salvar alterações") {store.save()}.buttonStyle(.borderedProminent).tint(accent).foregroundStyle(.black).disabled(!store.dirty).keyboardShortcut("s",modifiers:.command)
-            }.padding(.horizontal,26).padding(.vertical,20)
-            Divider()
+            } else if section.usesDriver {
+                Button("Descartar") {otd.discard()}.disabled(!otd.dirty || otd.busy)
+                Button("Salvar alterações") {otd.save()}.buttonStyle(.borderedProminent).tint(accent).foregroundStyle(.black).disabled(!otd.dirty || otd.busy).keyboardShortcut("s",modifiers:.command)
+            } else {
+                Button("Reler painel") {display.discover()}.disabled(display.busy)
+            }
+        }.padding(.horizontal,26).padding(.vertical,20)
+    }
+
+    var footer: some View {
+        HStack {
+            if section == .remote {
+                Image(systemName:store.dirty ? "circle.fill" : "checkmark.circle").foregroundStyle(store.dirty ? Color.orange : accent)
+                Text(store.message).font(.callout)
+                Spacer()
+                Button("Arquivo de configuração") {NSWorkspace.shared.activateFileViewerSelecting([store.url])}.buttonStyle(.link)
+            } else if section.usesDriver {
+                Image(systemName:otd.dirty ? "circle.fill" : "checkmark.circle").foregroundStyle(otd.dirty ? Color.orange : accent)
+                Text(otd.message).font(.callout)
+                if otd.windowOpen {
+                    Spacer()
+                    Label("A janela do OpenTabletDriver está aberta e sobrescreve tudo ao fechar",systemImage:"exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                Spacer()
+            } else {
+                Image(systemName:display.busy ? "circle.fill" : "checkmark.circle").foregroundStyle(display.busy ? Color.orange : accent)
+                Text(display.message).font(.callout)
+                Spacer()
+            }
+        }.padding(.horizontal,24).padding(.vertical,14)
+    }
+
+    var remoteEditor: some View {
             HStack(spacing:0) {
                 VStack(alignment:.leading,spacing:0) {
                     HStack {
@@ -137,17 +231,8 @@ struct ContentView: View {
                     }.padding(24).frame(maxWidth:.infinity,alignment:.leading)
                 }.frame(width:370).background(Color(white:0.105))
             }
-            Divider()
-            HStack {
-                Image(systemName:store.dirty ? "circle.fill" : "checkmark.circle").foregroundStyle(store.dirty ? Color.orange : accent)
-                Text(store.message).font(.callout)
-                Spacer()
-                Button("Arquivo de configuração") {NSWorkspace.shared.activateFileViewerSelecting([store.url])}.buttonStyle(.link)
-            }.padding(.horizontal,24).padding(.vertical,14)
-        }.background(Color(white:0.075)).preferredColorScheme(.dark).frame(minWidth:960,minHeight:680)
-        .alert("Não foi possível concluir",isPresented:Binding(get:{store.error != nil},set:{if !$0 {store.error=nil}})) {Button("OK",role:.cancel) {store.error=nil}} message:{Text(store.error ?? "")}
-        .confirmationDialog("Descartar alterações e recarregar?",isPresented:$discard) {Button("Descartar alterações",role:.destructive){store.reload()}}
     }
+
     var wheelEditor: some View {
         VStack(alignment:.leading,spacing:24) {
             Text("A ordem abaixo é usada pela ação Alternar modos da rodinha.").foregroundStyle(.secondary)
@@ -228,11 +313,13 @@ class AppDelegate:NSObject,NSApplicationDelegate,NSWindowDelegate {
     func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {confirmClose() ? .terminateNow : .terminateCancel}
 }
 
-@main struct ConfiguratorApp:App {
+struct ConfiguratorApp:App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject var store=Store()
+    @StateObject var display=DisplayStore()
+    @StateObject var otd=OTDStore()
     var body:some Scene {
-        Window("Controle XP-Pen",id:"main") {ContentView(store:store).onAppear{delegate.store=store}}.defaultSize(width:1060,height:750)
+        Window("Controle XP-Pen",id:"main") {ContentView(store:store,display:display,otd:otd).onAppear{delegate.store=store}}.defaultSize(width:1060,height:750)
             .commands {CommandGroup(replacing:.newItem){} }
     }
 }

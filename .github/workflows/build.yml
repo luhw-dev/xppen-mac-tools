@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift build -c release
       - run: swiftc -O -o /tmp/hud overlay/hud.swift
-      - run: sh -n install.sh && sh -n make-signing-cert.sh
+      - run: sh -n install.sh && sh -n make-signing-cert.sh && sh -n install-otd-daemon.sh && sh -n PressureCurve/build.sh
       - run: plutil -lint app/Info.plist && python3 -c "import json;json.load(open('config.example.json'))"
       - name: driver hold tests
         run: |
@@ -22,9 +22,24 @@ jobs:
           /tmp/hold-tests
       - name: configurator
         run: |
-          swiftc -O Configurator/App.swift Configurator/Store.swift Sources/ack05d/Config.swift Sources/ack05d/KeyStroke.swift -o /tmp/configurator
+          swiftc -O Configurator/main.swift Configurator/App.swift Configurator/Store.swift Configurator/DDCProtocol.swift \
+            Configurator/DDCService.swift Configurator/DisplayStore.swift Configurator/DisplayView.swift \
+            Configurator/OTDDocument.swift Configurator/OTDClient.swift \
+            Configurator/OTDStore.swift Configurator/OTDViews.swift \
+            Configurator/PressureCurve.swift Configurator/PenPage.swift Configurator/PenProfiles.swift \
+            Configurator/PenArtwork.swift \
+            Sources/ack05d/Config.swift Sources/ack05d/KeyStroke.swift -o /tmp/configurator
           swiftc Configurator/Tests.swift Configurator/Store.swift Sources/ack05d/Config.swift Sources/ack05d/KeyStroke.swift -o /tmp/configurator-tests
           /tmp/configurator-tests
+      - name: display controls
+        run: |
+          swiftc Configurator/DisplayTests.swift Configurator/DDCProtocol.swift -o /tmp/display-tests
+          /tmp/display-tests
+      - name: driver settings
+        run: |
+          swiftc Configurator/OTDTests.swift Configurator/OTDDocument.swift Configurator/PressureCurve.swift \
+            Configurator/PenProfiles.swift Configurator/PenArtwork.swift -o /tmp/otd-tests
+          /tmp/otd-tests
       - name: touch gestures
         run: |
           swiftc -O TouchGestures/App.swift TouchGestures/Gesture.swift TouchGestures/TouchMouseFilter.swift Sources/ack05d/KeyStroke.swift -o /tmp/gestures

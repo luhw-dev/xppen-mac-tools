@@ -7,3 +7,10 @@
 
 # Design brief used by local tooling, not part of the project
 PRODUCT.md
+PressureCurve/bin/
+PressureCurve/obj/
+PressureCurve/tests/bin/
+PressureCurve/tests/obj/
+
+# Fotos de produto da XPPen: ficam só na máquina (veja assets/pens/README.md)
+assets/pens/*.png
