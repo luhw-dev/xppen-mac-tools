@@ -19,10 +19,10 @@ struct CurveEditor: View {
                         let fraction = CGFloat(step) / 4
                         context.stroke(Path { $0.move(to: CGPoint(x: fraction * size.width, y: 0))
                                               $0.addLine(to: CGPoint(x: fraction * size.width, y: size.height)) },
-                                       with: .color(Color(white: 0.22)), lineWidth: 1)
+                                       with: .color(Palette.hairline), lineWidth: 1)
                         context.stroke(Path { $0.move(to: CGPoint(x: 0, y: fraction * size.height))
                                               $0.addLine(to: CGPoint(x: size.width, y: fraction * size.height)) },
-                                       with: .color(Color(white: 0.22)), lineWidth: 1)
+                                       with: .color(Palette.hairline), lineWidth: 1)
                     }
                     let values = table()
                     guard values.count > 1 else { return }
@@ -44,19 +44,19 @@ struct CurveEditor: View {
                         let x = CGFloat(index) / CGFloat(values.count - 1) * size.width
                         let y = (1 - CGFloat(values[index])) * size.height
                         context.stroke(Path { $0.move(to: CGPoint(x: x, y: 0)); $0.addLine(to: CGPoint(x: x, y: size.height)) },
-                                       with: .color(.white.opacity(0.35)), lineWidth: 1)
-                        context.fill(Path(ellipseIn: CGRect(x: x - 5, y: y - 5, width: 10, height: 10)), with: .color(.white))
+                                       with: .color(Palette.ink.opacity(0.35)), lineWidth: 1)
+                        context.fill(Path(ellipseIn: CGRect(x: x - 5, y: y - 5, width: 10, height: 10)), with: .color(Palette.ink))
                     }
                 }
                 ForEach(points.indices, id: \.self) { index in
                     handle(index: index, size: size)
                 }
             }
-            .background(Color(white: 0.1))
+            .background(Palette.well)
             .contentShape(Rectangle())
             .onTapGesture { location in addPoint(at: location, size: size) }
         }
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(white: 0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Palette.hairline, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
@@ -65,8 +65,8 @@ struct CurveEditor: View {
         let centre = CGPoint(x: point.x * size.width, y: (1 - point.y) * size.height)
         let isEnd = index == 0 || index == points.count - 1
         return Circle()
-            .fill(dragging == index ? Color.white : accent)
-            .overlay(Circle().stroke(Color.black.opacity(0.5), lineWidth: 1))
+            .fill(dragging == index ? Palette.ink : accent)
+            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
             .frame(width: 13, height: 13)
             .position(centre)
             .gesture(DragGesture(minimumDistance: 0)
@@ -153,9 +153,9 @@ struct PenSketchPad: NSViewRepresentable {
         func clear() { strokes = []; current = []; needsDisplay = true }
 
         override func draw(_ dirtyRect: NSRect) {
-            NSColor(white: 0.1, alpha: 1).setFill()
+            NSColor.controlBackgroundColor.setFill()
             dirtyRect.fill()
-            NSColor(calibratedRed: 0.38, green: 0.90, blue: 0.75, alpha: 0.95).setStroke()
+            NSColor.controlAccentColor.setStroke()
             for stroke in strokes + [current] where stroke.count > 1 {
                 for index in 1..<stroke.count {
                     let path = NSBezierPath()
@@ -178,22 +178,23 @@ struct PressureGauge: View {
         VStack(spacing: 6) {
             ZStack {
                 Circle().trim(from: 0, to: 0.5)
-                    .stroke(Color(white: 0.2), style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(Palette.raised, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 Circle().trim(from: 0, to: 0.5 * CGFloat(min(max(pressure, 0), 1)))
-                    .stroke(accent, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(accent, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                 Text("\(Int((pressure * fullScale).rounded()))")
-                    .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                    .offset(y: -14)
+                    .font(.system(size: 17, weight: .semibold)).monospacedDigit()
+                    .rotationEffect(.degrees(180))
+                    .offset(y: 14)
             }
             .rotationEffect(.degrees(180))
-            .frame(width: 150, height: 150)
-            .padding(.bottom, -72)
+            .frame(width: 110, height: 110)
+            .padding(.bottom, -52)
             .clipped()
             HStack {
                 Text("0").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 Text("\(Int(fullScale))").font(.caption2).foregroundStyle(.secondary)
-            }.frame(width: 150)
+            }.frame(width: 110)
         }
     }
 }
@@ -204,8 +205,7 @@ struct PenDiagram: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Capsule().fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.18)],
-                                          startPoint: .leading, endPoint: .trailing))
+            Capsule().fill(Palette.raised).overlay(Capsule().stroke(Palette.hairline, lineWidth: 1))
                 .frame(width: 34, height: 250)
                 .overlay(alignment: .top) {
                     Capsule().fill(accent.opacity(0.75)).frame(width: 22, height: 16).padding(.top, 8)
@@ -215,18 +215,17 @@ struct PenDiagram: View {
                         ForEach(Array(names.enumerated()), id: \.offset) { index, title in
                             Button { selected = "PenButtons.\(index)" } label: {
                                 RoundedRectangle(cornerRadius: 4)
-                                    .fill(selected == "PenButtons.\(index)" ? accent : Color(white: 0.28))
-                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(accent.opacity(0.7), lineWidth: 1))
+                                    .fill(selected == "PenButtons.\(index)" ? accent : Palette.well)
+                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.hairline, lineWidth: 1))
                                     .frame(width: 22, height: 26)
                             }.buttonStyle(.plain).help(title)
                         }
                     }.padding(.top, 96)
                 }
-            Triangle().fill(LinearGradient(colors: [Color(white: 0.18), Color(white: 0.45)],
-                                           startPoint: .top, endPoint: .bottom))
+            Triangle().fill(Palette.raised)
                 .frame(width: 34, height: 54)
             Button { selected = "TipButton" } label: {
-                Circle().fill(selected == "TipButton" ? accent : Color(white: 0.55))
+                Circle().fill(selected == "TipButton" ? accent : Color.secondary)
                     .frame(width: 9, height: 9)
             }.buttonStyle(.plain).help("Ponta").padding(.top, 2)
         }

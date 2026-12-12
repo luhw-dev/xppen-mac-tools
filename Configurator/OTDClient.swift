@@ -9,7 +9,10 @@ enum OTDClient {
     }
 
     static let tabletName = "XP-Pen Artist Ultra 16"
-    static let daemonAgent = "dev.luhw.otd-daemon"
+    static let daemonAgent = "local.xppen.otd-daemon"
+    // Restarting XTouchDriver makes the Artist re-enumerate on USB, which clears the
+    // stuck "pen still pressed" state that restarting OTD alone does not.
+    static let touchAgent = "dev.luhw.xtouchdriver"
 
     // $OTD_CLI first, then the usual installs, including the version-named folders
     // this machine uses (~/Applications/OTD-test-0.6.7/).
@@ -57,6 +60,40 @@ enum OTDClient {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
         process.arguments = ["-f", pattern]
+        process.standardOutput = Pipe(); process.standardError = Pipe()
+        do { try process.run() } catch { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
+    }
+
+    /// Kills and relaunches the daemon through its LaunchAgent (the same command the
+    /// notes recommend after rearranging monitors), then waits for it to come back.
+    static func restartDaemon() throws {
+        kickstart(touchAgent) // optional: machines without this agent just restart OTD
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = ["kickstart", "-k", "gui/\(getuid())/\(daemonAgent)"]
+        let err = Pipe()
+        process.standardOutput = Pipe(); process.standardError = err
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let detail = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            throw Failure(message: "Não consegui reiniciar o driver (\(daemonAgent)). \(detail)")
+        }
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline {
+            usleep(300_000)
+            if daemonRunning, (try? run(["listfilters"], timeout: 5)) != nil { return }
+        }
+        throw Failure(message: "O driver foi reiniciado mas ainda não respondeu.")
+    }
+
+    @discardableResult
+    static func kickstart(_ label: String) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = ["kickstart", "-k", "gui/\(getuid())/\(label)"]
         process.standardOutput = Pipe(); process.standardError = Pipe()
         do { try process.run() } catch { return false }
         process.waitUntilExit()

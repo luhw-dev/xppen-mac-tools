@@ -54,6 +54,20 @@ final class OTDStore: ObservableObject {
         }
     }
 
+    /// Relaunches the daemon, then reads it again. Unsaved edits are dropped by the reload.
+    func restartDriver() {
+        busy = true; message = "Reiniciando o driver…"
+        queue.async { [weak self] in
+            guard let self else { return }
+            do { try OTDClient.restartDaemon() }
+            catch {
+                DispatchQueue.main.async { self.busy = false; self.error = error.localizedDescription; self.message = "O driver não foi reiniciado" }
+                return
+            }
+            DispatchQueue.main.async { self.load() }
+        }
+    }
+
     private func fail(_ reason: String) {
         DispatchQueue.main.async { self.status = .unavailable(reason); self.busy = false; self.message = reason }
     }

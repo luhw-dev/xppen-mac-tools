@@ -1,7 +1,52 @@
 import SwiftUI
 import AppKit
 
+// The app's own teal, on a dark ground, with Liquid Glass where macOS has it.
 let accent = Color(red:0.38,green:0.90,blue:0.75)
+enum Palette {
+    /// Raised surfaces drawn inside a form row: diagrams, curve, sketch pad.
+    static let well = Color.white.opacity(0.045)
+    static let raised = Color.white.opacity(0.09)
+    static let hairline = Color.white.opacity(0.12)
+    static let ink = Color.primary
+    /// Text on the teal: it is light enough that white would wash out.
+    static let onAccent = Color(red:0.02,green:0.10,blue:0.08)
+}
+
+extension View {
+    /// Liquid Glass on macOS 26 and later; a translucent material before it.
+    @ViewBuilder func glass<S: Shape>(_ tint: Color? = nil, interactive: Bool = false, in shape: S) -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(Glass.regular.tint(tint).interactive(interactive), in: shape)
+        } else {
+            background(shape.fill(.ultraThinMaterial)).overlay(shape.fill(tint ?? .clear).allowsHitTesting(false))
+        }
+    }
+
+    @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
+        if #available(macOS 26.0, *) {
+            if prominent { buttonStyle(.glassProminent).foregroundStyle(Palette.onAccent) } else { buttonStyle(.glass) }
+        } else {
+            if prominent { buttonStyle(.borderedProminent).foregroundStyle(Palette.onAccent) } else { buttonStyle(.bordered) }
+        }
+    }
+}
+
+extension View {
+    /// A grouped form over the ambient ground instead of its own flat fill.
+    func sectionForm() -> some View { formStyle(.grouped).scrollContentBackground(.hidden) }
+}
+
+/// The ground every section floats on: deep, with a slow teal light for the glass to catch.
+struct Ambient: View {
+    var body: some View {
+        ZStack {
+            Color(red:0.035,green:0.045,blue:0.05)
+            RadialGradient(colors:[accent.opacity(0.20), .clear], center:.topLeading, startRadius:0, endRadius:620)
+            RadialGradient(colors:[Color(red:0.20,green:0.35,blue:0.85).opacity(0.14), .clear], center:.bottomTrailing, startRadius:0, endRadius:700)
+        }.ignoresSafeArea()
+    }
+}
 
 struct Recorder: NSViewRepresentable {
     var onKey: (String) -> Void
@@ -23,90 +68,107 @@ struct Recorder: NSViewRepresentable {
     }
 }
 
+// The rows that edit one action. Laid out as form rows, so it sits inside a Section.
 struct ActionEditor: View {
     @Binding var action: [String:Any]
     @State private var recording = false
     func field(_ key:String,_ fallback:String = "") -> Binding<String> { Binding(get:{action[key] as? String ?? fallback},set:{action[key] = $0}) }
+    static let common = ["Desfazer|cmd+z","Refazer|shift+cmd+z","Pincel|b","Borracha|e","Mover tela|space","Salvar|cmd+s","Ocultar painéis|tab","Aumentar pincel|]","Diminuir pincel|[","Aumentar zoom|cmd+=","Diminuir zoom|cmd+-"]
+    static let media = ["volume_up|Aumentar volume","volume_down|Diminuir volume","mute|Silenciar","brightness_up|Aumentar brilho","brightness_down|Diminuir brilho","play_pause|Reproduzir / pausar","next|Próxima faixa","previous|Faixa anterior"]
+
     var body: some View {
-        VStack(alignment:.leading,spacing:16) {
+        Group {
             Picker("Ação",selection:Binding(get:{action["type"] as? String ?? "none"},set:{action["type"] = $0; recording = false; if $0 == "mediaKey",action["key"] == nil {action["key"] = "volume_up"}})) {
                 Text("Atalho de teclado").tag("keystroke")
                 Text("Alternar modos da rodinha").tag("wheelModeCycle")
                 Text("Multimídia").tag("mediaKey")
                 Text("Mostrar bateria").tag("battery")
-                Text("Sem ação").tag("none")
+                Divider()
                 Text("Comando avançado").tag("shell")
+                Text("Sem ação").tag("none")
             }
             switch action["type"] as? String {
             case "keystroke":
-                VStack(alignment:.leading,spacing:10) {
-                    Text("Atalho").font(.headline)
+                LabeledContent("Atalho") {
                     HStack {
-                        TextField("Ex.: cmd+z",text:field("keystroke")).textFieldStyle(.roundedBorder).accessibilityLabel("Atalho de teclado")
-                        Button(recording ? "Cancelar" : "Gravar atalho") { recording.toggle() }
+                        TextField("cmd+z",text:field("keystroke")).textFieldStyle(.roundedBorder).labelsHidden().frame(maxWidth:160).accessibilityLabel("Atalho de teclado")
+                        Button(recording ? "Cancelar" : "Gravar…") { recording.toggle() }
+                        Menu("Comuns") {
+                            ForEach(Self.common,id:\.self) { option in
+                                let pieces = option.split(separator:"|").map(String.init)
+                                Button("\(pieces[0])  \(pieces[1])") { action["keystroke"] = pieces[1] }
+                            }
+                        }.fixedSize()
                     }
-                    if recording {
-                        Text("Pressione a combinação no teclado…").foregroundStyle(accent)
-                            .background(Recorder { action["keystroke"] = $0; recording = false }.frame(width:1,height:1))
-                    }
-                    Text("⌘ Command · ⇧ Shift · ⌥ Option · ⌃ Control").font(.caption).foregroundStyle(.secondary)
                 }
-                Menu("Escolher atalho comum") {
-                    ForEach(["Desfazer|cmd+z","Refazer|shift+cmd+z","Pincel|b","Borracha|e","Mover tela|space","Salvar|cmd+s","Ocultar painéis|tab","Aumentar pincel|]","Diminuir pincel|[","Aumentar zoom|cmd+=","Diminuir zoom|cmd+-"],id:\.self) { option in
-                        let pieces = option.split(separator:"|").map(String.init)
-                        Button(pieces[0]) { action["keystroke"] = pieces[1] }
-                    }
-                }.fixedSize()
-                Text("Os atalhos seguem o aplicativo em primeiro plano. Nos botões, Espaço fica pressionado enquanto você segura o botão. Outros atalhos e a rodinha enviam um toque.").font(.callout).foregroundStyle(.secondary)
+                if recording {
+                    Text("Pressione a combinação no teclado…").foregroundStyle(accent)
+                        .background(Recorder { action["keystroke"] = $0; recording = false }.frame(width:1,height:1))
+                }
             case "mediaKey":
-                Picker("Controle",selection:field("key","volume_up")) {
-                    ForEach(["volume_up|Aumentar volume","volume_down|Diminuir volume","mute|Silenciar","brightness_up|Aumentar brilho","brightness_down|Diminuir brilho","play_pause|Reproduzir / pausar","next|Próxima faixa","previous|Faixa anterior"],id:\.self) { s in
-                        let p=s.split(separator:"|").map(String.init); Text(p[1]).tag(p[0])
-                    }
+                Picker("Tecla",selection:field("key","volume_up")) {
+                    ForEach(Self.media,id:\.self) { s in let p=s.split(separator:"|").map(String.init); Text(p[1]).tag(p[0]) }
                 }
-            case "wheelModeCycle": Text("Cada clique passa para o próximo modo, na ordem definida em Rodinha.").foregroundStyle(.secondary)
             case "shell":
-                TextField("Comando",text:field("command")).textFieldStyle(.roundedBorder)
-                Text("Executado ao pressionar o botão. Salvar não executa o comando.").font(.callout).foregroundStyle(.secondary)
-            case "battery": Text("Requer um comando de sobreposição configurado no driver para mostrar a bateria.").foregroundStyle(.secondary)
-            default: Text("Este botão não enviará nenhum atalho.").foregroundStyle(.secondary)
+                LabeledContent("Comando") { TextField("comando",text:field("command")).textFieldStyle(.roundedBorder).labelsHidden() }
+            default: EmptyView()
             }
         }.onDisappear { recording = false }
+    }
+
+    /// What the chosen action does, for the section footer.
+    static func note(_ action:[String:Any]) -> String {
+        switch action["type"] as? String {
+        case "keystroke": return "Vai para o app em primeiro plano. Espaço fica pressionado enquanto você segura o botão; os outros atalhos, e a rodinha, enviam um toque. ⌘ cmd · ⇧ shift · ⌥ opt · ⌃ ctrl."
+        case "wheelModeCycle": return "Cada clique passa para o próximo modo da rodinha, na ordem da lista de modos."
+        case "shell": return "Executado ao pressionar. Salvar não executa o comando."
+        case "battery": return "Precisa de um comando de sobreposição configurado no driver."
+        case "mediaKey": return "Funciona em qualquer app."
+        default: return "Este botão não envia nada."
+        }
     }
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case remote, area, pen, calibration, filters, display
+    case pen, area, calibration, filters, display, remote
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .remote: return "Controle"; case .area: return "Área"; case .pen: return "Caneta"
-        case .calibration: return "Calibração"; case .filters: return "Filtros"; case .display: return "Tela"
-        }
-    }
-    var heading: String {
-        switch self {
-        case .remote: return "Shortcut Remote"; case .area: return "Área de trabalho"
-        case .pen: return "Caneta"; case .calibration: return "Calibração da caneta"
-        case .filters: return "Filtros do driver"; case .display: return "Tela da mesa"
-        }
-    }
-    var subtitle: String {
-        switch self {
-        case .remote: return "XP-Pen ACK05"
-        case .display: return "XP-Pen Artist Ultra 16"
-        default: return "OpenTabletDriver · XP-Pen Artist Ultra 16"
+        case .pen: return "Caneta"; case .area: return "Área"; case .calibration: return "Calibração"
+        case .filters: return "Filtros"; case .display: return "Tela"; case .remote: return "Controle"
         }
     }
     var icon: String {
         switch self {
-        case .remote: return "dial.medium.fill"; case .area: return "squareshape.dashed.squareshape"
-        case .pen: return "pencil.tip"; case .calibration: return "scope"; case .filters: return "line.3.horizontal.decrease.circle"
-        case .display: return "display"
+        case .pen: return "pencil.tip"; case .area: return "rectangle.dashed"; case .calibration: return "scope"
+        case .filters: return "line.3.horizontal.decrease"; case .display: return "sun.max.fill"; case .remote: return "dial.medium.fill"
+        }
+    }
+    /// The tile behind the icon, as in System Settings.
+    var tile: Color {
+        switch self {
+        case .pen: return .blue; case .area: return .indigo; case .calibration: return .orange
+        case .filters: return .gray; case .display: return .teal; case .remote: return .purple
         }
     }
     // Everything the OpenTabletDriver owns shares one edit-and-save cycle.
     var usesDriver: Bool { self == .area || self == .pen || self == .filters }
+
+    /// The sidebar, grouped by the device each section configures.
+    static let groups: [(String, [WorkspaceSection])] = [
+        ("Caneta · OpenTabletDriver", [.pen, .area, .calibration, .filters]),
+        ("Artist Ultra 16", [.display]),
+        ("Shortcut Remote ACK05", [.remote]),
+    ]
+}
+
+struct SectionIcon: View {
+    let section: WorkspaceSection
+    var body: some View {
+        Image(systemName: section.icon).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 20, height: 20)
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(section.tile.gradient))
+    }
 }
 
 struct ContentView: View {
@@ -114,155 +176,171 @@ struct ContentView: View {
     @ObservedObject var display:DisplayStore
     @ObservedObject var otd:OTDStore
     @ObservedObject var calibration:CalibrationStore
-    @State private var selected = "BTN_1"
     @State private var discard = false
-    @State private var section:WorkspaceSection = .remote
-    @AppStorage("remoteRotation") private var rotation = 0
-    func title(_ id:String)->String { id == "DIAL" ? "Clique central" : id == "WHEEL" ? "Rodinha" : "Botão K\(id.dropFirst(4))" }
+    @AppStorage("section") private var section:WorkspaceSection = .pen
+
     var body: some View {
-        VStack(spacing:0) {
-            header
-            Divider()
-            Group {
-                switch section {
-                case .remote: remoteEditor
-                case .area: OTDAreaView(store:otd)
-                case .pen: OTDPenView(store:otd)
-                case .calibration: CalibrationSectionView(store:calibration,otd:otd)
-                case .filters: OTDFiltersView(store:otd)
-                case .display: DisplayView(store:display)
+        NavigationSplitView {
+            // Rows are plain buttons that set the section, with the highlight drawn
+            // here: List's own selection binding did not reach the detail column.
+            List {
+                ForEach(WorkspaceSection.groups, id:\.0) { group in
+                    Section(group.0) {
+                        ForEach(group.1) { item in
+                            Button { section = item } label: {
+                                HStack(spacing:8) {
+                                    SectionIcon(section:item)
+                                    Text(item.title).fontWeight(item == section ? .semibold : .regular)
+                                        .foregroundStyle(item == section ? Palette.onAccent : Palette.ink)
+                                    Spacer(minLength:0)
+                                    if hasUnsaved(item) {
+                                        Circle().fill(item == section ? Palette.onAccent : Color.orange).frame(width:7,height:7)
+                                            .help("Alterações não salvas")
+                                    }
+                                }.padding(.vertical,4).padding(.horizontal,8)
+                                .background {
+                                    if item == section {
+                                        Color.clear.glass(accent.opacity(0.85), in: RoundedRectangle(cornerRadius:9,style:.continuous))
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .listRowBackground(Color.clear)
+                            .accessibilityAddTraits(item == section ? .isSelected : [])
+                        }
+                    }
                 }
-            }.frame(maxWidth:.infinity,maxHeight:.infinity)
-            Divider()
-            footer
-        }.background(Color(white:0.075)).preferredColorScheme(.dark).frame(minWidth:960,minHeight:680)
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min:200,ideal:220,max:260)
+        } detail: {
+            detail.navigationTitle(section.title).navigationSubtitle(status)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+                .background(Ambient())
+                .toolbar { toolbar }
+        }
+        .frame(minWidth:900,minHeight:620)
+        .preferredColorScheme(.dark)
+        .tint(accent)
         .onAppear { display.discover(); otd.load() }
         .alert("O driver recusou",isPresented:Binding(get:{otd.error != nil},set:{if !$0 {otd.error=nil}})) {Button("OK",role:.cancel) {otd.error=nil}} message:{Text(otd.error ?? "")}
         .alert("Não foi possível concluir",isPresented:Binding(get:{store.error != nil},set:{if !$0 {store.error=nil}})) {Button("OK",role:.cancel) {store.error=nil}} message:{Text(store.error ?? "")}
         .confirmationDialog("Descartar alterações e recarregar?",isPresented:$discard) {Button("Descartar alterações",role:.destructive){store.reload()}}
     }
 
-    var header: some View {
-        HStack(spacing:14) {
-            Image(systemName:section.icon).font(.title).foregroundStyle(accent)
-            VStack(alignment:.leading,spacing:4) {
-                Text(section.heading).font(.system(size:20,weight:.semibold))
-                Text(section.subtitle).font(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Picker("Seção",selection:$section) {
-                ForEach(WorkspaceSection.allCases) { Text($0.title).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden().frame(width:480)
-            Spacer()
-            if section == .remote {
-                Button("Recarregar") { if store.dirty {discard = true} else {store.reload()} }
-                Button("Salvar alterações") {store.save()}.buttonStyle(.borderedProminent).tint(accent).foregroundStyle(.black).disabled(!store.dirty).keyboardShortcut("s",modifiers:.command)
-            } else if section.usesDriver {
-                Button("Descartar") {otd.discard()}.disabled(!otd.dirty || otd.busy)
-                Button("Salvar alterações") {otd.save()}.buttonStyle(.borderedProminent).tint(accent).foregroundStyle(.black).disabled(!otd.dirty || otd.busy).keyboardShortcut("s",modifiers:.command)
-            } else if section == .calibration {
-                Button("Reler versões") {calibration.load()}.disabled(calibration.busy)
-            } else {
-                Button("Reler painel") {display.discover()}.disabled(display.busy)
-            }
-        }.padding(.horizontal,26).padding(.vertical,20)
+    @ViewBuilder var detail: some View {
+        switch section {
+        case .pen: OTDPenView(store:otd)
+        case .area: OTDAreaView(store:otd)
+        case .calibration: CalibrationSectionView(store:calibration,otd:otd)
+        case .filters: OTDFiltersView(store:otd)
+        case .display: DisplayView(store:display)
+        case .remote: RemoteSettingsView(store:store)
+        }
     }
 
-    var footer: some View {
-        HStack {
+    /// Unsaved work shows beside the section that holds it.
+    func hasUnsaved(_ item:WorkspaceSection) -> Bool {
+        (item.usesDriver && otd.dirty) || (item == .remote && store.dirty)
+    }
+
+    /// One line under the title: what is applied, and what is not yet.
+    var status: String {
+        if section == .remote { return store.dirty ? "Alterações não salvas" : store.message }
+        if section.usesDriver {
+            if otd.windowOpen { return "A janela do OpenTabletDriver está aberta e sobrescreve tudo ao fechar" }
+            return otd.dirty ? "Alterações não salvas no driver" : otd.message
+        }
+        if section == .calibration {
+            return calibration.installed.map {"Instalada: versão \($0.number), de \($0.date)"} ?? "A calibragem instalada não está entre as versões guardadas"
+        }
+        return display.message
+    }
+
+    @ToolbarContentBuilder var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement:.primaryAction) {
             if section == .remote {
-                Image(systemName:store.dirty ? "circle.fill" : "checkmark.circle").foregroundStyle(store.dirty ? Color.orange : accent)
-                Text(store.message).font(.callout)
-                Spacer()
-                Button("Arquivo de configuração") {NSWorkspace.shared.activateFileViewerSelecting([store.url])}.buttonStyle(.link)
+                Button("Recarregar") { if store.dirty {discard = true} else {store.reload()} }.glassButton()
+                SaveButton(dirty:store.dirty) {store.save()}
             } else if section.usesDriver {
-                Image(systemName:otd.dirty ? "circle.fill" : "checkmark.circle").foregroundStyle(otd.dirty ? Color.orange : accent)
-                Text(otd.message).font(.callout)
-                if otd.windowOpen {
+                if otd.busy { ProgressView().controlSize(.small) }
+                Button {otd.restartDriver()} label:{Label("Reiniciar driver",systemImage:"arrow.triangle.2.circlepath")}.disabled(otd.busy || otd.dirty).help("Reinicia o driver da caneta (OpenTabletDriver) e o do toque (XTouchDriver)")
+                Button("Descartar") {otd.discard()}.glassButton().disabled(!otd.dirty || otd.busy)
+                SaveButton(dirty:otd.dirty && !otd.busy) {otd.save()}
+            } else if section == .calibration {
+                Button {calibration.load()} label:{Label("Reler versões",systemImage:"arrow.clockwise")}.disabled(calibration.busy)
+            } else {
+                Button {display.discover()} label:{Label("Reler painel",systemImage:"arrow.clockwise")}.disabled(display.busy)
+            }
+        }
+    }
+}
+
+/// Blue only when there is something to save, so it never reads as pending when it is not.
+struct SaveButton: View {
+    let dirty: Bool
+    let action: () -> Void
+    var body: some View {
+        if dirty {
+            Button("Salvar", action: action).glassButton(prominent: true).keyboardShortcut("s", modifiers: .command)
+        } else {
+            Button("Salvar", action: action).glassButton().disabled(true)
+        }
+    }
+}
+
+struct RemoteSettingsView: View {
+    @ObservedObject var store:Store
+    @State private var selected = "BTN_1"
+    @AppStorage("remoteRotation") private var rotation = 0
+    func title(_ id:String)->String { id == "DIAL" ? "Clique central" : id == "WHEEL" ? "Rodinha" : "Botão K\(id.dropFirst(4))" }
+
+    var body: some View {
+        Form {
+            Section {
+                RemoteDiagram(selected:$selected,rotation:rotation,store:store)
+                    .frame(maxWidth:.infinity).frame(height:rotation == 90 || rotation == 270 ? 400 : 300)
+                Picker("Orientação do controle",selection:$rotation) {
+                    Text("0°").tag(0);Text("90°").tag(90);Text("180°").tag(180);Text("270°").tag(270)
+                }.pickerStyle(.segmented).help("Só gira o desenho, para ficar como o controle está na sua mesa")
+            } footer: {
+                Text("Clique numa tecla para configurar. O aro é a rodinha; o círculo do meio, o clique central.")
+            }
+            if selected == "WHEEL" { wheel } else {
+                Section {
+                    ActionEditor(action:Binding(get:{store.action(selected)},set:{store.setAction(selected,$0)})).id(selected)
+                } header: {
+                    Text(title(selected))
+                } footer: { Text(ActionEditor.note(store.action(selected))) }
+            }
+        }.sectionForm()
+    }
+
+    @ViewBuilder var wheel: some View {
+        ForEach(Array(store.modeIDs.enumerated()),id:\.element) { index, id in
+            Section {
+                TextField("Nome",text:Binding(get:{store.mode(id)["name"] as? String ?? ""},set:{store.updateMode(id,field:"name",value:$0)}))
+                ForEach(["cw","ccw"],id:\.self) { direction in
+                    Label(direction == "cw" ? "Girar no sentido horário" : "Girar no sentido anti-horário",
+                          systemImage:direction == "cw" ? "arrow.clockwise" : "arrow.counterclockwise").font(.headline).padding(.top,4)
+                    ActionEditor(action:Binding(get:{store.mode(id)[direction] as? [String:Any] ?? ["type":"none"]},set:{store.updateMode(id,field:direction,value:$0)}))
+                }
+            } header: {
+                HStack {
+                    Text("Modo \(index+1) da rodinha")
                     Spacer()
-                    Label("A janela do OpenTabletDriver está aberta e sobrescreve tudo ao fechar",systemImage:"exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(.orange)
+                    Button {store.moveModeUp(id)} label:{Image(systemName:"arrow.up")}.buttonStyle(.borderless)
+                        .disabled(index == 0).help("Mover para cima")
+                    Button(role:.destructive) {store.removeMode(id)} label:{Image(systemName:"trash")}.buttonStyle(.borderless)
+                        .help("Remover este modo")
                 }
-                Spacer()
-            } else if section == .calibration {
-                Image(systemName:calibration.installed == nil ? "exclamationmark.circle" : "checkmark.circle").foregroundStyle(calibration.installed == nil ? Color.orange : accent)
-                Text(calibration.installed.map {"Instalada: versão \($0.number), de \($0.date)"} ?? "A calibragem instalada não está entre as versões guardadas").font(.callout)
-                Spacer()
-                Button("Pasta das medições") {NSWorkspace.shared.activateFileViewerSelecting([CalibrationScript.data])}.buttonStyle(.link)
-            } else {
-                Image(systemName:display.busy ? "circle.fill" : "checkmark.circle").foregroundStyle(display.busy ? Color.orange : accent)
-                Text(display.message).font(.callout)
-                Spacer()
             }
-        }.padding(.horizontal,24).padding(.vertical,14)
-    }
-
-    var remoteEditor: some View {
-            HStack(spacing:0) {
-                VStack(alignment:.leading,spacing:0) {
-                    HStack {
-                        Picker("Orientação",selection:$rotation) {
-                            Text("0°").tag(0);Text("90°").tag(90);Text("180°").tag(180);Text("270°").tag(270)
-                        }.frame(width:160).help("Ajusta apenas a visualização à posição do seu controle")
-                        Spacer()
-                        Button { selected = "WHEEL" } label: {Label("Rodinha",systemImage:"dial.medium")}.tint(selected == "WHEEL" ? accent : nil)
-                    }.padding(24)
-                    Spacer(minLength:10)
-                    RemoteDiagram(selected:$selected,rotation:rotation,store:store)
-                        .frame(maxWidth:.infinity).frame(height:390)
-                    Spacer(minLength:10)
-                    VStack(alignment:.leading,spacing:12) {
-                        Text("Clique em uma tecla para configurar").font(.headline)
-                        Text("O aro seleciona a rodinha. O círculo interno seleciona o clique central.").foregroundStyle(.secondary).font(.callout)
-                        HStack(spacing:8) {
-                            ForEach(Array(store.modes.enumerated()),id:\.offset) { i, mode in
-                                Button { selected="WHEEL" } label: {
-                                    HStack(spacing:7) {Text("\(i+1)").foregroundStyle(accent);Text(mode["name"] as? String ?? "Modo")}
-                                }.buttonStyle(.bordered)
-                            }
-                        }
-                    }.padding(26)
-                }.frame(minWidth:560,maxWidth:.infinity)
-                Divider()
-                ScrollView {
-                    VStack(alignment:.leading,spacing:22) {
-                        HStack {
-                            Text(title(selected)).font(.system(size:22,weight:.semibold))
-                            Spacer()
-                            Image(systemName:selected == "WHEEL" ? "dial.medium" : "slider.horizontal.3").foregroundStyle(accent)
-                        }
-                        if selected == "WHEEL" { wheelEditor }
-                        else {
-                            Text(selected == "DIAL" ? "Ao clicar no centro da rodinha" : "Ao pressionar K\(selected.dropFirst(4))").foregroundStyle(.secondary)
-                            Divider()
-                            ActionEditor(action:Binding(get:{store.action(selected)},set:{store.setAction(selected,$0)})).id(selected)
-                        }
-                        Spacer(minLength:16)
-                    }.padding(24).frame(maxWidth:.infinity,alignment:.leading)
-                }.frame(width:370).background(Color(white:0.105))
-            }
-    }
-
-    var wheelEditor: some View {
-        VStack(alignment:.leading,spacing:24) {
-            Text("A ordem abaixo é usada pela ação Alternar modos da rodinha.").foregroundStyle(.secondary)
-            ForEach(store.modeIDs,id:\.self) { id in
-                VStack(alignment:.leading,spacing:16) {
-                    HStack {
-                        TextField("Nome do modo",text:Binding(get:{store.mode(id)["name"] as? String ?? ""},set:{store.updateMode(id,field:"name",value:$0)})).font(.headline).textFieldStyle(.roundedBorder)
-                        Button {store.moveModeUp(id)} label:{Image(systemName:"arrow.up")}.disabled(store.modeIDs.first == id).help("Mover modo para cima")
-                        Button(role:.destructive) {store.removeMode(id)} label:{Image(systemName:"trash")}.help("Remover modo")
-                    }
-                    ForEach(["cw","ccw"],id:\.self) { direction in
-                        VStack(alignment:.leading,spacing:12) {
-                            Label(direction == "cw" ? "Sentido horário" : "Sentido anti-horário",systemImage:direction == "cw" ? "arrow.clockwise" : "arrow.counterclockwise").font(.headline)
-                            ActionEditor(action:Binding(get:{store.mode(id)[direction] as? [String:Any] ?? ["type":"none"]},set:{store.updateMode(id,field:direction,value:$0)}))
-                        }
-                    }
-                }
-                Divider()
-            }
+        }
+        Section {
             Button("Adicionar modo",systemImage:"plus") {store.addMode()}
+        } footer: {
+            Text("A ação Alternar modos da rodinha percorre os modos nesta ordem.")
         }
     }
 }
@@ -279,34 +357,37 @@ struct RemoteDiagram:View {
     ]
     var body:some View {
         ZStack(alignment:.topLeading) {
-            RoundedRectangle(cornerRadius:22).fill(Color(white:0.23))
-                .overlay(RoundedRectangle(cornerRadius:22).stroke(Color(white:0.34),lineWidth:1))
-                .frame(width:430,height:235).offset(x:0,y:10)
-            VStack(spacing:3) {Text("XP").font(.system(size:17,weight:.bold));Text("PEN").font(.system(size:11,weight:.medium))}
-                .foregroundStyle(Color(white:0.60)).position(x:87,y:192)
+            // The remote itself: a slab of glass the keys sit in.
+            Color.clear.frame(width:430,height:235)
+                .glass(Color.white.opacity(0.03), in: RoundedRectangle(cornerRadius:26,style:.continuous))
+                .offset(x:0,y:10)
             Button {selected="WHEEL"} label: {
-                Circle().fill(Color(white:0.10)).overlay(Circle().stroke(selected == "WHEEL" || hovered == "WHEEL" ? accent : accent.opacity(0.48),lineWidth:selected == "WHEEL" ? 3 : 1))
-                    .overlay(Image(systemName:"arrow.trianglehead.2.clockwise.rotate.90").font(.system(size:65,weight:.ultraLight)).foregroundStyle(Color.white.opacity(0.12)))
-            }.buttonStyle(.plain).frame(width:137,height:137).position(x:87,y:74).accessibilityLabel("Rodinha").help("Configurar modos da rodinha").onHover {hovered = $0 ? "WHEEL" : nil}
+                Circle().fill(Color.clear)
+                    .glass(selected == "WHEEL" ? accent.opacity(0.35) : nil, interactive:true, in: Circle())
+                    .overlay(Circle().stroke(selected == "WHEEL" || hovered == "WHEEL" ? accent : Palette.hairline,lineWidth:selected == "WHEEL" ? 2.5 : 1))
+                    .overlay(Image(systemName:"arrow.trianglehead.2.clockwise.rotate.90").font(.system(size:62,weight:.ultraLight)).foregroundStyle(.white.opacity(selected == "WHEEL" ? 0.45 : 0.16)))
+            }.buttonStyle(.plain).frame(width:137,height:137).position(x:87,y:74).accessibilityLabel("Rodinha").help("Configurar os modos da rodinha").onHover {hovered = $0 ? "WHEEL" : nil}
             Button {selected="DIAL"} label: {
-                Circle().fill(selected == "DIAL" ? accent : Color(white:0.16)).overlay(Circle().stroke(accent.opacity(0.7),lineWidth:1))
-                    .overlay(Circle().fill(Color.black.opacity(0.1)).padding(5))
+                Circle().fill(Color.clear)
+                    .glass(selected == "DIAL" ? accent.opacity(0.9) : Color.black.opacity(0.25), interactive:true, in: Circle())
             }.buttonStyle(.plain).frame(width:49,height:49).position(x:87,y:74).accessibilityLabel("Clique central").help("Clique central: " + actionTitle(store.action("DIAL")))
             ForEach(keys,id:\.0) { key in
                 let id="BTN_\(key.0)"
+                let chosen = selected == id
                 Button {selected=id} label: {
                     VStack(spacing:5) {
                         Text("K\(key.0)").font(.system(size:13,weight:.semibold))
-                        Text(actionTitle(store.action(id))).font(.system(size:9)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(actionTitle(store.action(id))).font(.system(size:9,weight:.medium)).lineLimit(1).minimumScaleFactor(0.7).opacity(0.72)
                     }.padding(.horizontal,4).frame(width:key.3,height:key.4)
-                        .foregroundStyle(selected == id ? Color.black : Color.white)
-                        .background(RoundedRectangle(cornerRadius:7).fill(selected == id ? accent : Color(white:hovered == id ? 0.22 : 0.14)))
-                        .overlay(RoundedRectangle(cornerRadius:7).stroke(selected == id ? accent : accent.opacity(0.4),lineWidth:1))
+                        .foregroundStyle(chosen ? Palette.onAccent : Color.white)
+                        .glass(chosen ? accent.opacity(0.9) : (hovered == id ? Color.white.opacity(0.06) : nil),
+                               interactive:true, in: RoundedRectangle(cornerRadius:10,style:.continuous))
                 }.buttonStyle(.plain).offset(x:key.1,y:key.2)
                     .onHover {hovered = $0 ? id : nil}.accessibilityLabel("Botão K\(key.0)").help("K\(key.0): " + actionTitle(store.action(id)))
             }
         }.frame(width:430,height:250).rotationEffect(.degrees(Double(rotation)))
-            .scaleEffect(rotation == 90 || rotation == 270 ? 0.85 : 1.12)
+            .scaleEffect(rotation == 90 || rotation == 270 ? 0.85 : 1.0)
+            .animation(.smooth(duration:0.25), value:selected)
     }
 }
 

@@ -65,97 +65,102 @@ struct CalibrationSectionView: View {
     @ObservedObject var store: CalibrationStore
     @ObservedObject var otd: OTDStore
 
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Versões").font(.headline).padding(.horizontal, 26).padding(.top, 22)
-                Text("Cada calibragem instalada fica guardada. Toque numa para voltar a ela; a atual é guardada antes.")
-                    .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 26).padding(.top, 2)
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(store.versions.reversed()) { card($0) }
-                        if store.versions.isEmpty {
-                            Text("Nenhuma versão guardada ainda.").foregroundStyle(.secondary).padding(.top, 30)
-                        }
-                    }.padding(26)
-                }
-                HStack {
-                    Button("Guardar a instalada como versão") { store.saveInstalled() }.disabled(store.busy)
-                    Spacer()
-                    if store.busy { ProgressView().controlSize(.small) }
-                }.padding(.horizontal, 26).padding(.bottom, 18)
-            }.frame(minWidth: 520, maxWidth: .infinity)
-            Divider()
-            ScrollView { actions.padding(24) }.frame(width: 400).background(Color(white: 0.105))
-        }
-        .onAppear { store.load() }
-        .alert("A calibragem não concluiu", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
-            Button("OK", role: .cancel) { store.error = nil }
-        } message: { Text(store.error ?? "") }
-    }
-
-    func card(_ v: CalibrationVersion) -> some View {
-        Button { if !v.installed { store.use(v) } } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: v.installed ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(v.installed ? Color.black : accent.opacity(0.7))
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("Versão \(v.number)").font(.system(size: 14, weight: .semibold))
-                        Text(v.date).font(.system(size: 13)).monospacedDigit()
-                        if v.tilt { Text("inclinação").font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Capsule().stroke(v.installed ? Color.black.opacity(0.5) : accent.opacity(0.6))) }
-                    }
-                    Text((v.rmsPx.map { String(format: "verificação %.1f px", $0) } ?? "sem verificação") + " · " + v.note)
-                        .font(.caption).foregroundStyle(v.installed ? Color.black.opacity(0.7) : .secondary)
-                }
-                Spacer(minLength: 0)
-                if v.installed { Text("em uso").font(.caption.weight(.semibold)) }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(v.installed ? Color.black : Color.white)
-                .background(RoundedRectangle(cornerRadius: 9).fill(v.installed ? accent : Color(white: 0.14)))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(v.installed ? accent : accent.opacity(0.35), lineWidth: 1))
-        }.buttonStyle(.plain).disabled(store.busy || CalibrationSession.shared.active)
-    }
-
     var blocked: String? {
         if otd.dirty { return "Salve ou descarte as alterações do driver antes de medir: a calibragem mexe nas mesmas configurações." }
         if otd.windowOpen { return "Feche a janela do OpenTabletDriver antes: ao sair ela regrava uma cópia antiga por cima da calibragem." }
         return nil
     }
 
-    var actions: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Medir").font(.headline)
-            if let blocked { Label(blocked, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange) }
-            action("Calibrar a tela inteira", icon: "scope",
-                   detail: "Inclinação em 3 cruzes (5 pegadas cada), posição em 9 cruzes do jeito que você desenha, e verificação. Vira uma versão nova se passar.",
-                   primary: true) { store.measure { CalibrationView(frame: .zero) } }
-            action("Conferir as pegadas", icon: "hand.draw",
-                   detail: "Mede o erro de cada pegada no centro e perto das bordas, com a calibragem atual. Não muda nada.") {
-                store.measure { CalibrationGripView(frame: .zero) }
+    var body: some View {
+        Form {
+            Section("Instalada") {
+                if let v = store.installed {
+                    LabeledContent("Versão", value: "\(v.number) · \(v.date)")
+                    LabeledContent("Verificação", value: v.rmsPx.map { String(format: "%.1f px de erro médio", $0) } ?? "sem verificação")
+                    LabeledContent("Pegada", value: v.tilt ? "corrigida pela inclinação" : "sem correção de inclinação")
+                } else {
+                    Text("A calibragem instalada não está entre as versões guardadas.").foregroundStyle(.secondary)
+                    Button("Guardar a instalada como versão") { store.saveInstalled() }.disabled(store.busy)
+                }
             }
-            action("Medir a borda de cima", icon: "arrow.up.to.line",
-                   detail: "Mede o desvio na faixa do topo, que a grade da calibragem não cobre. Não muda nada.") {
-                store.measure { CalibrationEdgeView(frame: .zero) }
+
+            Section {
+                measure("Calibrar a tela inteira", button: "Calibrar…", prominent: true,
+                        detail: "Inclinação em 3 cruzes, com 5 pegadas cada; posição em 9 cruzes, do jeito que você desenha; e verificação. Vira uma versão nova se passar.") {
+                    CalibrationView(frame: .zero)
+                }
+                measure("Conferir as pegadas", button: "Conferir…",
+                        detail: "O erro de cada pegada no centro e perto das bordas, com a calibragem atual. Não muda nada.") {
+                    CalibrationGripView(frame: .zero)
+                }
+                measure("Medir a borda de cima", button: "Medir…",
+                        detail: "O desvio na faixa do topo, que a grade da calibragem não cobre. Não muda nada.") {
+                    CalibrationEdgeView(frame: .zero)
+                }
+            } header: { Text("Medir") } footer: {
+                if let blocked { Label(blocked, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                else { Text("As medições abrem em tela cheia na mesa, com o cursor escondido: olhe para a ponta da caneta. Esc cancela.") }
             }
+
             if !store.message.isEmpty {
-                Divider()
-                Text("Último resultado").font(.headline)
-                Text(store.message).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                Section("Último resultado") {
+                    Text(store.message).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Section {
+                ForEach(store.versions.reversed()) { version($0) }
+                if store.versions.isEmpty { Text("Nenhuma versão guardada ainda.").foregroundStyle(.secondary) }
+            } header: { Text("Versões") } footer: {
+                HStack {
+                    Text("Voltar a uma versão guarda a atual antes.")
+                    Spacer()
+                    Button("Mostrar a pasta das medições") { NSWorkspace.shared.activateFileViewerSelecting([CalibrationScript.data]) }
+                        .buttonStyle(.link)
+                }
             }
         }
+        .sectionForm()
+        .onAppear { store.load() }
+        .alert("A calibragem não concluiu", isPresented: Binding(get: { store.error != nil }, set: { if !$0 { store.error = nil } })) {
+            Button("OK", role: .cancel) { store.error = nil }
+        } message: { Text(store.error ?? "") }
     }
 
-    func action(_ title: String, icon: String, detail: String, primary: Bool = false, run: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(action: run) { Label(title, systemImage: icon).frame(maxWidth: .infinity, alignment: .leading) }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent).tint(primary ? accent : Color(white: 0.22))
-                .foregroundStyle(primary ? Color.black : Color.white)
-                .disabled(store.busy || blocked != nil)
-            Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
+    func measure(_ title: String, button: String, prominent: Bool = false, detail: String, make: @escaping () -> NSView) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Group {
+                Button(button) { store.measure(make) }.glassButton(prominent: prominent)
+            }.disabled(store.busy || blocked != nil)
+        }.padding(.vertical, 2)
+    }
+
+    func version(_ v: CalibrationVersion) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text("Versão \(v.number)").fontWeight(v.installed ? .semibold : .regular)
+                    Text(v.date).foregroundStyle(.secondary).monospacedDigit()
+                    if v.tilt {
+                        Text("inclinação").font(.caption2.weight(.medium)).padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Capsule().fill(Color.orange.opacity(0.18))).foregroundStyle(.orange)
+                    }
+                }
+                Text((v.rmsPx.map { String(format: "verificação %.1f px", $0) } ?? "sem verificação") + " · " + v.note)
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if v.installed {
+                Label("Em uso", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon).foregroundStyle(accent).font(.callout)
+            } else {
+                Button("Usar") { store.use(v) }.glassButton().disabled(store.busy || CalibrationSession.shared.active)
+            }
+        }.padding(.vertical, 2)
     }
 }
